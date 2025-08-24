@@ -1,106 +1,33 @@
-# ID Generator Implementation Challenge
+# Content
 
-## Overview
-Your task is to implement a **concurrent-safe ID generator** in Go that produces unique 64-bit IDs based on specific rules. The generator should be initialized using a `Settings` struct and provide methods for creating new generators and generating IDs.
+- [Core Logic](#core-logic)
+- [Initialize](#initialize)
+- [Program Flow](#program-flow)
+- [expected query](#expected-query)
+- [References/credits](#referencescredits)
 
-This project includes a starter file `idgenerator.go` with **function stubs and comments** guiding your implementation.
+## Core Logic
+![svg](id3.svg)
 
----
+## Initialize
+![svg](idg.svg)
 
-## Problem Description
+## Program Flow
+<img src="idg2.svg" alt="My Image" width="50%"/>
 
-### Goal
-Implement the logic for generating **unique 64-bit IDs** composed of multiple parts:
-- **Elapsed Time** since a given start epoch, measured in 10ms units.
-- **Machine ID**, which identifies the machine generating the ID.
-- **Sequence Number**, which ensures uniqueness when multiple IDs are generated in the same time unit.
+## expected query
+1.) why sequence overflow , moves time forward ?
 
----
+Sequence overflow could be tackled in 2 ways :
+i ) after generating 2^14 ~ 16k ids in 10 ms , the system cant generated more than that , since only 14 bits are allowed , hence we could wait for the next 10ms to start . For example our code generated 16k ids in 1 ms , now the system could wait for 9 ms then generate the next batch . 
+ii) now this is the method implemented in code , which cause time to move (Burst generation) : for example there is 160k id request in 1 ms . now we could generate 16k first then generate the next 16k , but before that we move the timer 10ms ahead , to make the id unique we do this similarly for other batch , and now 160 k unique ids are generated . but now there is a time difference which would be neutralized by sleep once the cpu is free . 
 
-### What You Need to Implement
 
-#### 1. `Settings` struct
-The `Settings` struct configures the generator. It must include:
-- `StartTime` (`time.Time`): The epoch from which elapsed time is calculated.
-- `MachineID` (`func() (uint16, error)`): A function that returns a unique machine identifier.
-- `CheckMachineID` (`func(uint16) bool`, optional): A function to validate the machine ID.
+## References/credits
 
----
-
-#### 2. `IDGenerator` struct
-Represents the state of the generator. It should contain:
-- `startTime` (int64): The start time in generator units.
-- `elapsedTime` (int64): The current elapsed time units.
-- `sequence` (uint16): The sequence counter for IDs within the same time unit.
-- `machineID` (uint16): The machine ID obtained from `Settings`.
-- A mutex to ensure **concurrency safety**.
-
----
-
-#### 3. Error Conditions
-You must define and return appropriate errors in the following cases:
-- **`ErrStartTimeAhead`**: When `StartTime` is set in the future compared to the current time.
-- **`ErrNoMachineIDProvided`**: When `MachineID` function is not provided in `Settings`.
-- **`ErrInvalidMachineID`**: When `CheckMachineID` fails for the returned machine ID.
-
----
-
-### Functions to Implement
-
-#### `func New(st Settings) (*IDGenerator, error)`
-Creates and initializes an `IDGenerator` based on `Settings`.  
-Steps:
-1. Validate `StartTime`. If it's after the current time, return `ErrStartTimeAhead`.
-2. If `StartTime` is zero, use the default epoch: **2014-09-01 00:00:00 UTC**.
-3. Validate `MachineID` is provided; return `ErrNoMachineIDProvided` if not.
-4. Call `MachineID()` and handle any error.
-5. If `CheckMachineID` is provided and returns `false`, return `ErrInvalidMachineID`.
-6. Initialize `IDGenerator` fields properly and return it.
-
----
-
-#### `func (g *IDGenerator) NextID() (uint64, error)`
-Generates the next unique ID in a **concurrency-safe** manner.  
-Hints:
-- Use a mutex to lock the critical section.
-- Compute the current elapsed time using `currentElapsedTime()`.
-- If the sequence wraps around (goes back to zero), increment elapsed time and sleep using `sleepTime()`.
-- Use `g.toID()` to pack fields into a 64-bit ID.
-
----
-
-### Helper Functions
-- `toGeneratorTime(t time.Time) int64`: Convert a `time.Time` to generator time units (10ms units).
-- `currentElapsedTime(startTime int64) int64`: Compute elapsed time since `startTime`.
-- `sleepTime(overtime int64) time.Duration`: Calculate how long to sleep when sequence overflows within a single time unit.
-- `toID() (uint64, error)`: Combine internal fields into a single 64-bit ID.
-
----
-
-## Bit Allocation (Example)
-Although exact allocation can vary, a typical layout could be:
-- **Elapsed Time**: 39 bits
-- **Machine ID**: 10 bits
-- **Sequence**: 14 bits
-
----
-
-## Constraints
-- The generator must be **thread-safe**.
-- The IDs must be **monotonically increasing** for the same machine.
-- Sleep when necessary to maintain uniqueness if IDs are requested too quickly.
-
----
-
-## Testing
-- Create multiple goroutines calling `NextID()` and verify all IDs are unique.
-- Test edge cases such as:
-  - Start time in the future.
-  - Sequence overflow handling.
-  - Machine ID validation failure.
-
----
-
-### Deliverables
-- Complete implementation in `idgenerator.go`.
-- Ensure no **race conditions** or uniqueness issues.
+- [Snowflake ID - Wikipedia](https://en.wikipedia.org/wiki/Snowflake_ID)
+- [YouTube: Distributed ID Generation](https://www.youtube.com/watch?v=g3BV_holJK4)
+- [YouTube: Snowflake algorithm](https://www.youtube.com/watch?v=aLYKd7h7vgY)
+- Code assistant : [Supermaven](https://github.com/supermaven-inc/supermaven-nvim) -  (nvim plugin)
+- Copilot Claude Sonnet 4 - For learning Go concepts deeply (structs, pointers, references)
+- [Excalidraw Obsidian Plugin](https://github.com/zsviczian/obsidian-excalidraw-plugin) - SVG generation
